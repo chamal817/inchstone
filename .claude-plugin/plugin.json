@@ -1,0 +1,21 @@
+{
+  "name": "inchstone",
+  "version": "0.1.0",
+  "description": "Inchstone: tiny steps, zero bugs, shipped fast. Takes a PRD to working code one tiny task at a time: stack, architecture and a plan of small tasks with dependencies, a reviewed proposal per task for human approval, a build on its own branch checked against the requirements, code-reviewed and tested (a fixer re-checks only what it fixed), then pushed. Includes a live board, team mode and an app preview.",
+  "author": {
+    "name": "Inchstone contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "prd",
+    "planning",
+    "proposal",
+    "code-review",
+    "multi-developer",
+    "git",
+    "team",
+    "board",
+    "ai-software-factory"
+  ]
+}
