@@ -117,6 +117,37 @@ try {
   const wn = await (await post('/api/prd', { name: 'Keep', text: '# Keep\n\nJust save this requirements document please.', after: 'none' })).json();
   assert.equal(wn.job, undefined, 'after: none starts no job');
 
+  // prototype: build from a saved PRD, client feedback, the sandboxed route and client approval
+  const wp = await (await post('/api/prd', { name: 'Demo', text: '# Demo\n\nA shop the client wants to see as a clickable demo first.', mode: 'extend', after: 'prototype' })).json();
+  assert.match(wp.job.prompt, /^\/inchstone:prototype \.inchstone\/inbox\/.+-demo\.md$/, 'after: prototype builds the prototype');
+  await (await get(`/api/jobs/${wp.job.id}/events?t=${url.token}`, {})).text();
+  assert.equal((await post('/api/jobs', { action: 'prototype', path: '../../etc/passwd' })).status, 400, 'prototype path validation');
+  const pf = await (await post('/api/jobs', { action: 'prototype', text: 'Bigger buttons\nand a dark theme' })).json();
+  assert.equal(pf.job.prompt, '/inchstone:prototype feedback: Bigger buttons and a dark theme', 'feedback goes through as one line');
+  await (await get(`/api/jobs/${pf.job.id}/events?t=${url.token}`, {})).text();
+  const st0 = (await (await get('/api/state')).json()).state.prototype;
+  assert.equal(st0.hasHtml, true); assert.equal(st0.status, 'DRAFT'); assert.equal(st0.screens.length, 4);
+  assert.deepEqual(st0.flows[0].steps, ['S1', 'S2', 'S3', 'S4']); assert.equal(st0.feedback.length, 1);
+  const livePage = await (await get('/?t=' + url.token, {})).text();
+  const ptok = (livePage.match(/"proto":"([\w-]+)"/) || [])[1];
+  assert.ok(ptok && ptok !== url.token, 'the prototype has its own token');
+  assert.equal((await get('/prototype', {})).status, 403, 'prototype needs its token');
+  assert.equal((await get('/prototype?p=' + url.token, {})).status, 403, 'the board token does not open it');
+  const pr = await get('/prototype?p=' + ptok, {});
+  assert.equal(pr.status, 200); assert.match(await pr.text(), /Corner Shop prototype/);
+  const csp = pr.headers.get('content-security-policy') || '';
+  assert.match(csp, /^sandbox allow-scripts allow-forms allow-modals;/, 'runs sandboxed'); assert.match(csp, /connect-src 'none'/, 'no network');
+  assert.doesNotMatch(csp, /allow-same-origin|allow-popups|allow-top-navigation/);
+  assert.equal(pr.headers.get('x-frame-options'), null, 'the board can frame it');
+  assert.match((await get('/prototype?download=1&p=' + ptok, {})).headers.get('content-disposition') || '', /attachment; filename=".+-prototype\.html"/);
+  assert.equal((await get('/api/file?path=prototype/prototype.md')).status, 200, 'prototype.md opens in the viewer');
+  assert.equal((await post('/api/prototype', { op: 'delete' })).status, 400, 'unknown prototype op');
+  const ap = await (await post('/api/prototype', { op: 'approve', note: 'Signed off by the client | on a call' })).json();
+  assert.equal(ap.prototype.status, 'APPROVED');
+  assert.equal(ap.prototype.feedback.length, 2); assert.match(ap.prototype.feedback[1].text, /^Approved: Signed off by the client \/ on a call$/);
+  assert.equal(ap.prototype.screens.length, 4, 'the rest of prototype.md is kept');
+  assert.match(fs.readFileSync(path.join(proj, '.inchstone/activity.log'), 'utf8'), /PROTOTYPE_APPROVED/);
+
   // PRD: upload a .docx (built here as a minimal zip)
   const docx = makeDocx('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Booking</w:t></w:r></w:p><w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>Book a slot</w:t></w:r></w:p>');
   const u = await (await post('/api/prd', { file: { name: 'Spec.docx', base64: docx.toString('base64') }, plan: false })).json();

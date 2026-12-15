@@ -38,6 +38,9 @@ const DEV = opt('dev');
 const installedPlugins = path.join(os.homedir(), '.claude', 'plugins');
 const PLUGIN_DIR = flag('no-plugin-dir') ? null : opt('plugin-dir', path.resolve(PLUGIN_ROOT).toLowerCase().startsWith(installedPlugins.toLowerCase()) ? null : PLUGIN_ROOT);
 const TOKEN = crypto.randomBytes(24).toString('base64url');
+// Separate token that only opens the prototype, so a link to it (or a prototype that reads its own URL) never carries the board token.
+const PROTO_TOKEN = crypto.randomBytes(18).toString('base64url');
+const PROTO_DIR = path.join(STATE, 'prototype');
 const JOBS_DIR = path.join(STATE, 'jobs');
 const INBOX = path.join(STATE, 'inbox');
 const MAX_BODY = 15 * 1024 * 1024;
@@ -83,6 +86,15 @@ function promptFor(b) {
     case 'architect': {
       if (b.path && !/^\.inchstone\/inbox\/[\w.-]+\.(md|txt|pdf)$/.test(b.path)) throw new Error('Invalid PRD path');
       return { title: 'Draft the architecture', prompt: `/inchstone:architect${b.path ? ` ${b.path}` : ''}` };
+    }
+    case 'prototype': {
+      if (b.path && !/^\.inchstone\/inbox\/[\w.-]+\.(md|txt|pdf)$/.test(b.path)) throw new Error('Invalid PRD path');
+      const fb = clean(b.text, 4000);
+      if (fb) {
+        if (!fs.existsSync(path.join(PROTO_DIR, 'index.html'))) throw new Error('Build the prototype first, then give feedback on it');
+        return { title: 'Apply client feedback to the prototype', prompt: `/inchstone:prototype feedback: ${fb}` };
+      }
+      return { title: 'Build the prototype', prompt: `/inchstone:prototype${b.path ? ` ${b.path}` : ''}` };
     }
     case 'stack': {
       const o = String(b.option || 'A').toUpperCase();
@@ -376,7 +388,31 @@ async function savePrd(b) {
   const after = b.after || (b.plan ? 'plan' : 'none');
   if (after === 'plan') result.job = pub(startJob({ action: 'plan', path: rel(out), mode: b.mode }));
   else if (after === 'architect') result.job = pub(startJob({ action: 'architect', path: rel(out) }));
+  else if (after === 'prototype') result.job = pub(startJob({ action: 'prototype', path: rel(out) }));
   return result;
+}
+
+// ---------- prototype ----------
+function prototypeOp(body) {
+  if (body?.op !== 'approve') throw new Error('Unknown prototype action');
+  if (job) throw Object.assign(new Error('A job is running. Wait for it to finish, then try again.'), { code: 409 });
+  const file = path.join(PROTO_DIR, 'prototype.md');
+  let md; try { md = fs.readFileSync(file, 'utf8'); } catch { throw new Error('There is no prototype yet. Build it first.'); }
+  const nl = md.includes('\r\n') ? '\r\n' : '\n';
+  const note = clean(body.note, 300).replace(/\|/g, '/');
+  const row = `| ${now().slice(0, 10)} | client via ${DEV || 'board'} | Approved${note ? `: ${note}` : ''} | APPROVED |`;
+  md = /^-\s*Status:.*$/m.test(md) ? md.replace(/^-\s*Status:.*$/m, '- Status: APPROVED') : md.replace(/^(# .*)$/m, `$1${nl}${nl}- Status: APPROVED`);
+  const fb = md.search(/^##\s+Feedback\s*$/m);
+  if (fb < 0) md = md.replace(/\s*$/, `${nl}${nl}## Feedback${nl}${nl}| Date | From | Feedback | Status |${nl}|---|---|---|---|${nl}${row}${nl}`);
+  else {
+    const after = md.slice(fb).search(/\n##\s+/);
+    const end = after < 0 ? md.length : fb + after;
+    md = md.slice(0, end).replace(/\s*$/, '') + nl + row + nl + (after < 0 ? '' : nl + md.slice(end).replace(/^\s*/, ''));
+  }
+  fs.writeFileSync(file, md);
+  logActivity('PROTOTYPE_APPROVED', '-', `client approved the prototype${note ? `: ${note}` : ''}`);
+  if (sync.enabled(STATE)) autoSync('push', 'prototype: client approved');
+  return { prototype: buildState(STATE, { dev: DEV }).prototype };
 }
 
 // ---------- server ----------
@@ -394,7 +430,18 @@ const server = http.createServer(async (req, res) => {
         return res.end('<p style="font:14px system-ui;padding:24px">Open the link printed by <code>/inchstone:board</code> (it contains the access token).</p>');
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...sec });
-      return res.end(renderPage(buildState(STATE, { dev: DEV }), { live: { token: TOKEN, mode: MODE } }));
+      return res.end(renderPage(buildState(STATE, { dev: DEV }), { live: { token: TOKEN, mode: MODE, proto: PROTO_TOKEN } }));
+    }
+    if (url.pathname === '/prototype' && req.method === 'GET') {
+      if (!safeEq(url.searchParams.get('p'), PROTO_TOKEN)) return send(res, 403, { error: 'Open the prototype from the board' });
+      const f = path.join(PROTO_DIR, 'index.html');
+      if (!fs.existsSync(f)) return send(res, 404, { error: 'There is no prototype yet' });
+      // The prototype is generated HTML: run it sandboxed (opaque origin, no network, no popups, no top navigation).
+      const h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox allow-scripts allow-forms allow-modals; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'" };
+      if (url.searchParams.get('download') === '1') h['Content-Disposition'] = `attachment; filename="${slug(path.basename(ROOT))}-prototype.html"`;
+      res.writeHead(200, h);
+      return res.end(fs.readFileSync(f));
     }
     if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
 
@@ -414,6 +461,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/app' && req.method === 'GET') return send(res, 200, appInfo(Number(url.searchParams.get('since')) || 0));
     if (url.pathname === '/api/app' && req.method === 'POST') return send(res, 200, await appOp(await readBody(req)));
     if (url.pathname === '/api/team' && req.method === 'POST') return send(res, 200, teamOp(await readBody(req)));
+    if (url.pathname === '/api/prototype' && req.method === 'POST') return send(res, 200, prototypeOp(await readBody(req)));
 
     if (url.pathname === '/api/file' && req.method === 'GET') {
       const p = String(url.searchParams.get('path') || '');

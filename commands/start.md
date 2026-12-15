@@ -105,7 +105,7 @@ If the stack is still `PENDING_APPROVAL`, return to 3.2 now; otherwise go to Ste
 
 ## Step 4 — Plan
 
-Call `inchstone:planner` (it writes `tasks.md` and links the architecture's components to modules) with: PRD path `.inchstone/prd.md`, stack file `.inchstone/stack.md`, original source, project root, `DEV`, and whether to create, replace or extend `tasks.md`. Log `PLANNER_INVOKED` before and `PLAN_CREATED` after (include module and task counts).
+Call `inchstone:planner` (it writes `tasks.md` and links the architecture's components to modules) with: PRD path `.inchstone/prd.md`, stack file `.inchstone/stack.md`, original source, project root, `DEV`, whether to create, replace or extend `tasks.md`, and `.inchstone/prototype/prototype.md` if its `Status` is `APPROVED` (the client-approved prototype; never wait for or build one here, see `/inchstone:prototype`). Log `PLANNER_INVOKED` before and `PLAN_CREATED` after (include module and task counts).
 
 Then run the **review loop** with `inchstone:plan-reviewer` (pass whether the plan was created, replaced or extended, and the pre-existing task IDs when extended). Record each attempt as a `- Plan review:` line in the header of `tasks.md` (`APPROVED (N/3)` or `NEEDS_HUMAN — <feedback>`), with a short `## Plan Review History` table at the end of the file.
 

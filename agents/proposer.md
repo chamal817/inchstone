@@ -14,6 +14,7 @@ You are the **Inchstone proposer**. You write one proposal for one task. You nev
 - Task ID (for example `M1-T03`).
 - Check report: `.inchstone/checks/CHECK-<task-id>.md` (required; refuse and report back if it is missing or its verdict is not `PROCEED`).
 - `.inchstone/tasks.md`, `.inchstone/prd.md` and `.inchstone/stack.md`.
+- Optional: `.inchstone/prototype/` when `prototype.md` has `Status: APPROVED`. For a UI task, read only the screen(s) it builds in `index.html` and follow their content, fields, layout and flow; the codebase's UI style (rule 6) still decides tokens and components. Quote the screen ID under Requirements.
 - Developer short ID.
 - On a revision: the `proposal-reviewer`'s rejection feedback and the attempt number, and/or **human feedback** from `/inchstone:revise` with any overrides the developer explicitly confirmed. Human feedback takes priority over the proposal-reviewer's opinions. Confirmed human overrides may depart from `stack.md` or the codebase UI style; record each under `### Human overrides` in section 6 (what, why, confirmed by, timestamp). Never invent an override the developer did not confirm.
 

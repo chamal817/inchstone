@@ -35,6 +35,7 @@ Events: `PLAN_REVIEW_START`, `PLAN_REVIEW_END` (message includes the status and 
 7. **Dependencies**: every referenced ID exists; there are no cycles (walk the graph); a task that needs another task's types, endpoints, components, schema or config depends on it; module dependencies are minimal and real. Name every missing or wrong edge.
 8. **Order**: Common first, then modules in dependency order, tasks in dependency order inside each module; the first ready task is a sensible starting point.
 9. **Stack and codebase fit**: expected file paths follow the `stack.md` conventions; no task replaces a `LOCKED` technology; no task rebuilds something that already exists in the codebase (spot-check with Grep/Glob).
+9a. **Approved prototype** (only when `.inchstone/prototype/prototype.md` has `Status: APPROVED`): every screen in its Screens table is built by at least one task, and no task contradicts a screen's agreed content or flow.
 9b. **Architecture link**: `architecture.md` has `Status: PLANNED`; every module appears in at least one component; component and entity `Modules` columns match the plan; tasks exist for every new component, entity and integration; any component change the planner made is explained under Decisions & risks and still fits the PRD and `stack.md`.
 10. **Extension safety** (extended plans): existing task IDs, checkboxes, states, claims and branches are unchanged; new IDs do not collide.
 11. **Revision follow-up** (`N > 1`): every point of earlier feedback is addressed.

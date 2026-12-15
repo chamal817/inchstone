@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Corner Shop prototype</title>
+<style>body{font:15px system-ui,sans-serif;margin:0}.ribbon{position:fixed;top:0;right:0;background:#fde68a;padding:4px 10px;font-size:12px}main{padding:40px 24px}</style></head>
+<body><div class="ribbon">Prototype · sample data · not the final product</div><main id="app"></main>
+<script>
+const screens = { '#/products': '<h1>Products</h1><a href="#/cart">Cart</a>', '#/cart': '<h1>Cart</h1><a href="#/products">Back</a>' };
+const show = () => { document.getElementById('app').innerHTML = screens[location.hash] || screens['#/products']; };
+window.addEventListener('hashchange', show); show();
+</script></body></html>
