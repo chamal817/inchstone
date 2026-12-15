@@ -14,6 +14,9 @@ A Claude Code plugin that takes a product requirements document (PRD) to working
 Every step that produces something has its own dedicated **reviewer subagent**. The reviewer approves it or rejects it with specific feedback; the producer fixes the feedback and the reviewer looks again (⟲), at most 3 times, after which a human decides.
 
 ```
+PRD ──► (optional) prototyper ⟲ prototype-reviewer ──► prototype/index.html ──► ⏸ demo to the client
+           client feedback ⟲ rebuild · client approves → the agreed UI for planning
+ │
 PRD ──► stack-advisor ⟲ stack-reviewer ──► stack.md
            existing code → same technologies (no question)
            new project   → recommend A/B/C ──► ⏸ developer approves or picks own
@@ -69,6 +72,7 @@ Requirements: Claude Code with plugin support, `git`, a POSIX shell for the logg
 |---|---|---|
 | `/inchstone:start <PRD path or text>` | Settles the technology stack (stack review), then plans the PRD into `M0 — Common` plus feature modules of small tasks with auto-detected dependencies (plan review), shows the plan module by module, then pre-checks (check review), proposes and reviews (proposal review) **only the next single task**. Run it with no argument to continue an existing plan. | Pause for human proposal review |
 | `/inchstone:start approve [B\|C]` or `/inchstone:start stack: <technologies>` | Records the developer's stack decision for a new project when it wasn't answered interactively, then continues planning. | Pause for human proposal review |
+| `/inchstone:prototype [PRD path or text]` | Builds a **clickable HTML prototype** from the PRD to demo to a client before anything is planned or built: every main screen, realistic sample data, working navigation, no backend, with the prototype review. `/inchstone:prototype feedback: <text>` applies the client's changes; `/inchstone:prototype approve [note]` records their approval, after which the planner and proposer treat its screens as the agreed UI. Optional: planning never waits for it. See [Prototype for your client](#prototype-for-your-client). | Prototype ready to demo on the board |
 | `/inchstone:architect [PRD path or text]` | Drafts (or re-drafts) only the system architecture from the PRD and the existing code, with the architecture review. Uses the settled stack, or option A provisionally. Plans nothing, builds nothing. | Architecture ready to view on the board |
 | `/inchstone:urgent <module or task> [reason]` | Fast-tracks an urgent module or task: marks it `URGENT`, checks dependencies (fast-tracking a missing dependency first if needed) and multi-developer conflicts, claims the task, then generates `PROP-<task-id>`, with check review and proposal review. | Pause for human proposal review |
 | `/inchstone:team [list \| add \| remove \| share \| join \| assign \| rebalance \| give \| take \| release \| sync]` | Sets up and runs a team of 2–4 developers: adds members, splits the tasks between them, hands tasks over, and shares the plan and progress with everyone through the `inchstone/state` branch. See [Working in a team](#working-in-a-team). | Team updated and synced |
@@ -91,6 +95,7 @@ Requirements: Claude Code with plugin support, `git`, a POSIX shell for the logg
 |---|---|
 | Overview | Progress ring, PRD title and summary, stack and architecture status; task counts by status (click one to filter); **Needs your attention** (proposals waiting for review with **Approve & build**, **Request changes**, **Drop**, anything that needs a human, the stack or plan waiting for you); the delivery pipeline as a stepper with live counts; a small architecture diagram, module progress and recent activity. With no PRD yet it shows a drop zone to add one. |
 | PRD | The loaded PRD rendered as a document with a table of contents, word count, source and the features it lists, and buttons to add/replace it, draft the architecture or plan it. |
+| Prototype | The clickable prototype running inside the board, with a **Desktop / Phone** switch and **Jump to a screen**; its status (draft or client approved) and review result; the screens with the PRD features each one shows, the demo flows, assumptions, what the demo does not show, and the client feedback history. **Rebuild**, **Client feedback**, **Mark client-approved**, **Download** (one HTML file to send to the client) and **Open full screen**. |
 | Architecture | Status, stack basis and review result; the **system diagram** — components in layer columns (UI, API/services, data, external, infrastructure) with their technology, responsibility and modules, and arrows for the calls between them; click a component to see what it talks to, what calls it, its data and the modules that build it. **Key flows**: pick one to trace its path through the diagram with numbered steps. Also the data model (entity cards), integrations, and decisions & risks. **Re-draft from PRD** runs the architect. |
 | Tech stack | The stack with versions, locks and evidence; when it is waiting for approval, the options side by side with **Approve option A/B/C** or **Use my stack**. |
 | Run app | Starts your project (for example `npm run dev`) from the board and shows it in the page, with its output, **Start**, **Stop**, **Restart**, **Reload** and **Open in new tab**. Inchstone suggests the command from `package.json`, `manage.py`, `artisan`, `bin/rails`, a `.csproj`, `go.mod` or `Cargo.toml`; you can type your own, pick a sub-folder and set the address. After each successful build the app restarts (you can turn this off) and the preview reloads, so you see the new feature straight away. See [Run your app](#run-your-app). |
@@ -125,7 +130,10 @@ Open **Run app**, pick the detected command (or type yours, for example `npm run
 
 | Button | Runs |
 |---|---|
-| **Add PRD** | Write a PRD in the browser (a template is provided) or upload/drag one in — Markdown, text, PDF or Word `.docx` (converted to Markdown). It is saved in `.inchstone/inbox/`; choose **extend** or **replace** when a plan exists, and what happens after saving: **plan it** (`/inchstone:start <file>`), **draft the architecture only** (`/inchstone:architect <file>`), or just save it. |
+| **Add PRD** | Write a PRD in the browser (a template is provided) or upload/drag one in — Markdown, text, PDF or Word `.docx` (converted to Markdown). It is saved in `.inchstone/inbox/`; choose **extend** or **replace** when a plan exists, and what happens after saving: **plan it** (`/inchstone:start <file>`), **build a clickable prototype** to demo to the client first (`/inchstone:prototype <file>`), **draft the architecture only** (`/inchstone:architect <file>`), or just save it. |
+| **Build / Rebuild prototype** | `/inchstone:prototype` |
+| **Client feedback** | `/inchstone:prototype feedback: <text>` |
+| **Mark client-approved** | Sets `Status: APPROVED` in `prototype/prototype.md` and records it in the feedback table (no Claude run) |
 | **Draft / Re-draft architecture** | `/inchstone:architect` |
 | **Plan it** | `/inchstone:start` (plans the saved PRD) |
 | **Approve option A/B/C** / **Use my stack** | `/inchstone:start approve [B\|C]` or `/inchstone:start stack: …` |
@@ -141,9 +149,25 @@ Each button runs the command as a separate headless Claude Code session (`claude
 - The server listens on `127.0.0.1` only and every request needs the random token in the board link; it also checks the `Host` and `Origin` headers, sends a strict Content Security Policy, and loads nothing from the internet.
 - Buttons can only start the fixed Inchstone commands above; IDs are validated, and your text is passed to Claude through standard input, never through a shell command line.
 - Git is only read (`log`, `show`, `status`, `for-each-ref`, `rev-list`), with fixed arguments and validated commit hashes; credentials in remote URLs are masked.
+- The prototype is generated HTML, so it runs sandboxed: it is served with a CSP `sandbox` (no same-origin access, popups or top-level navigation) and `connect-src 'none'`, behind its own token that opens nothing else.
 - Uploads are limited to `.md`, `.txt`, `.pdf` and `.docx` up to 10 MB; the file viewer only opens Markdown files inside `.inchstone/`.
 - Board runs use permission mode `auto` by default (Claude Code's safety classifier approves or refuses each action); `bypassPermissions` cannot be chosen. All Inchstone gates still apply: nothing is built without your **Approve & build**, and only feature branches are pushed.
 - The static `board.html` is regenerated by a plugin hook whenever Inchstone state changes, so a snapshot is always there even without the server.
+
+## Prototype for your client
+
+Show the client what they will get before the team builds anything. The prototype is a demo, not the product: it never changes your code and never blocks planning.
+
+```
+/inchstone:prototype docs/prd.md          build it from a PRD (or omit the path to use .inchstone/prd.md)
+/inchstone:prototype feedback: <text>     apply what the client asked for; it is reviewed again
+/inchstone:prototype approve [note]       record the client's approval
+```
+
+- **What you get**: `.inchstone/prototype/index.html`, one self-contained file with every main screen of the PRD, realistic fictional sample data, working navigation and forms, a screen menu for jumping around during a demo, and a `Prototype · sample data · not the final product` ribbon. It uses no internet and no backend, so you can open it from disk or email it to the client. `prototype.md` next to it lists the screens, demo flows, assumptions, what the demo cannot show and the client's feedback.
+- **Looks like the real thing**: with existing UI code, the prototype uses its colours, fonts and components; with a settled `stack.md`, its UI foundation.
+- **Reviewed**: the `prototype-reviewer` checks PRD coverage, that every screen and flow is clickable, that the file is self-contained with no network calls, and that sample data is fictional (max 3 rounds, then a human decides).
+- **After approval**: the planner makes sure every approved screen is built by a task, and each UI proposal follows the content, fields and flow of its screen. The codebase's UI style still decides tokens and components.
 
 ## Small tasks, few tokens, few bugs
 
@@ -153,7 +177,7 @@ Inchstone is tuned to build fast and cheaply without lowering quality:
 - **Test-first.** Every acceptance criterion (`AC1`, `AC2`, ...) gets its own automated test in the proposal. The build writes those tests first, checks they fail for the right reason, then writes the code until they pass. The requirement checker only counts a requirement as met when its test exists, and the test runner runs the full suite before anything is pushed.
 - **Less context per step.** The proposal quotes the PRD lines its task needs, so the build, the requirement check, the code review and the fixer read the proposal, not the whole PRD or plan. Re-reviews look only at the fixed code. Every agent follows a token budget rule: find with Grep/Glob, read only the line ranges it needs, never re-read, reply in its fixed format.
 - **Fewer agent calls.** The check review runs only when a check result acts on risky evidence (marking a task done, blocked or in conflict, or a partly done task); a plain "not done, proceed" goes straight to the proposal.
-- **Right-sized models.** Each agent names its model in its front matter: `opus` for the architect and the planner (rare, and the split decides everything after it), `haiku` for the test runner, `sonnet` for the rest. Change the `model:` line in `agents/<name>.md` to suit your budget.
+- **Right-sized models.** Each agent names its model in its front matter: `opus` for the architect and the planner (rare, and the split decides everything after it) and the prototyper (rare, and a client sees it), `haiku` for the test runner, `sonnet` for the rest. Change the `model:` line in `agents/<name>.md` to suit your budget.
 - **Batches.** `/inchstone:start --batch 3` prepares up to 3 proposals for independent tasks (no dependency between them, no shared files) in parallel; `/inchstone:run PROP-a PROP-b PROP-c` builds the ones you approve, one after another, each on its own branch. Every proposal still needs your approval.
 - **Measured.** Every run started from the board logs its tokens and cost to `activity.log` (`BOARD_JOB_END`) and shows them in the run console.
 
@@ -173,6 +197,7 @@ Producers do the work; each has a dedicated reviewer. Reviewers are read-only an
 
 | Step | Producer | Reviewer | What the reviewer checks |
 |---|---|---|---|
+| 0. Prototype (optional) | `prototyper` — builds a clickable, self-contained HTML demo of the PRD with sample data; applies client feedback; writes `prototype/index.html` and `prototype/prototype.md`. | `prototype-reviewer` | PRD features and flows covered, every screen and flow clickable, no external URLs or network calls, fictional sample data, look matches the existing UI or stack, exact `prototype.md` format, every point of client feedback applied. |
 | 1. Stack | `stack-advisor` — detects and locks the existing technologies (including UI library and styling), or recommends a best-fit stack with two alternatives; writes `stack.md`. | `stack-reviewer` | Classification, detection evidence in the real manifests and config, versions, PRD tech conflicts, option completeness and compatibility, and that a final decision is recorded exactly as the developer gave it. |
 | 2. Architecture | `architect` — designs the system from the PRD, the stack and the existing code: components by layer with technology and responsibility, how they talk, data entities, integrations, key flows, decisions and risks; writes `architecture.md`. | `architecture-reviewer` | Exact format (the board draws it), every PRD feature, entity and external service covered, IDs consistent, technologies from `stack.md`, matches the existing code, right-sized, non-functional needs, and every point of earlier feedback. |
 | 3. Plan | `planner` — puts shared work in `M0 — Common`, splits features into modules of small atomic tasks, detects dependencies, links architecture components to modules; writes `tasks.md`. | `plan-reviewer` | The plan is linked to the architecture; every PRD requirement maps to a task, Common is used correctly, tasks are atomic with checkable acceptance criteria, dependencies are complete and acyclic, ordering, stack conventions, no rebuilding of existing code. |
@@ -213,6 +238,7 @@ Everything Inchstone writes lives in `.inchstone/` of the project you run it in:
 | `reviews/<task-id>.md` | Build review record: requirement table, every review comment (requirements, code, tests) with its status `OPEN` → `FIXED` → `VERIFIED`, rounds (full or fix-only) with checkpoints, and test runs |
 | `activity.log` | Every step, timestamped in UTC |
 | `architecture.md` | System architecture written by the architect and linked to modules by the planner: components by layer, data entities, integrations, key flows, decisions and risks (drawn on the board) |
+| `prototype/index.html`, `prototype/prototype.md` | Clickable client prototype and its screens, demo flows, review result, status (`DRAFT` or `APPROVED`) and client feedback |
 | `board.html` | Static board snapshot, regenerated automatically |
 | `inbox/` | PRDs written or uploaded from the board |
 | `jobs/` | Output of every run started from the board, the app's output and your board chat (`chat.json`); never shared with the team |
@@ -300,6 +326,8 @@ inchstone/
 ├── .claude-plugin/plugin.json
 ├── assets/                  (logo: logo.svg, logo-dark.svg, logo-mark.svg)
 ├── agents/
+│   ├── prototyper.md
+│   ├── prototype-reviewer.md
 │   ├── stack-advisor.md
 │   ├── stack-reviewer.md
 │   ├── architect.md
@@ -316,6 +344,7 @@ inchstone/
 │   └── fixer.md
 ├── commands/
 │   ├── start.md
+│   ├── prototype.md
 │   ├── architect.md
 │   ├── urgent.md
 │   ├── run.md

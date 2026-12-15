@@ -14,6 +14,7 @@ Every step has its own dedicated reviewer subagent (⟲ = review loop: the revie
 | Step | Producer | Reviewer |
 |---|---|---|
 | Stack | `stack-advisor` | `stack-reviewer` |
+| Prototype (optional) | `prototyper` | `prototype-reviewer` |
 | Architecture | `architect` | `architecture-reviewer` |
 | Plan | `planner` | `plan-reviewer` |
 | Pre-proposal check | `checker` | `check-reviewer` |
@@ -28,6 +29,8 @@ Human gates: giving the PRD, approving the stack for a new project (or a missing
 |---|---|
 | gives a PRD, spec or feature document, or asks to "build this app" from requirements | `/inchstone:start <path or text>` |
 | answers the stack question ("go with the recommended", "use option B", "use Vue and Laravel") | `/inchstone:start approve`, `/inchstone:start approve B`, or `/inchstone:start stack: <technologies>` |
+| wants a demo before building ("prototype", "mockup", "clickable demo", "show the client first", "what will it look like") | `/inchstone:prototype [PRD path or text]` |
+| passes on what the client said about the prototype, or that the client approved it | `/inchstone:prototype feedback: <text>` or `/inchstone:prototype approve [note]` |
 | asks for the system design only ("draft the architecture", "design the system", "redo the architecture") | `/inchstone:architect [PRD path or text]` |
 | approves a proposal ("looks good", "approve PROP-M1-T03", "build it", "go") | `/inchstone:run PROP-<task-id>` — running is the approval |
 | wants changes to a proposal, rejects it, or wants to skip a task | `/inchstone:revise PROP-<task-id> <feedback>` (or `... drop <reason>`) |
@@ -61,4 +64,5 @@ If it is unclear which proposal the user means, check `/inchstone:status` first;
 | `.inchstone/proposals/PROP-<task-id>.md` | Proposal with proposal review, human review and build review (feature + code) histories, and push result |
 | `.inchstone/activity.log` | Timestamped log of every step |
 | `.inchstone/architecture.md` | System architecture (components, data, integrations) |
+| `.inchstone/prototype/` | Clickable client prototype (`index.html`) and its screens, status and client feedback (`prototype.md`) |
 | `.inchstone/board.html` | Static board snapshot, regenerated automatically (`/inchstone:board` opens the live board) |

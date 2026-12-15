@@ -174,13 +174,14 @@ const I = {
   git:'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 7.5v9M18 11.5c0 4-6 3-12 5"/>',
   activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   team:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>',
+  proto:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M11 8.5l4 2.2-1.8.5-.9 1.8z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', play:'<path d="M7 4l13 8-13 8z"/>', upload:'<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>',
   spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>'
 };
 const icon = (n, size) => '<svg viewBox="0 0 24 24"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px;color:var(--accent)"' : '') + ' fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + I[n] + '</svg>';
 
 const VIEWS = [
-  ['sec', 'Project'], ['overview', 'Overview', 'home'], ['prd', 'PRD', 'doc'], ['architecture', 'Architecture', 'arch'], ['stack', 'Tech stack', 'stack'], ['app', 'Run app', 'play'],
+  ['sec', 'Project'], ['overview', 'Overview', 'home'], ['prd', 'PRD', 'doc'], ['prototype', 'Prototype', 'proto'], ['architecture', 'Architecture', 'arch'], ['stack', 'Tech stack', 'stack'], ['app', 'Run app', 'play'],
   ['sec', 'Delivery'], ['graph', 'Dependency graph', 'graph'], ['blockers', 'Blockers', 'alert'], ['board', 'Task board', 'board'], ['team', 'Team', 'team'], ['modules', 'Modules', 'modules'],
   ['sec', 'History'], ['git', 'Git history', 'git'], ['activity', 'Activity', 'activity']
 ];
@@ -262,7 +263,7 @@ function syncPill() {
 function counts() { const c = {}; for (const t of D.tasks) c[st(t)] = (c[st(t)] || 0) + 1; return c; }
 function sidebar() {
   const c = counts();
-  const badge = { overview: (c.awaiting_you || 0) + (c.needs_human || 0) + (/PENDING_APPROVAL/.test(D.stack.status || '') ? 1 : 0), blockers: (c.blocked || 0) + (c.needs_human || 0), board: D.tasks.length, git: G && G.available && !G.empty ? (G.commits || []).length : 0, architecture: D.architecture.components.length, team: (D.team && D.team.members.filter((m) => m.status === 'ACTIVE').length) || 0 };
+  const badge = { overview: (c.awaiting_you || 0) + (c.needs_human || 0) + (/PENDING_APPROVAL/.test(D.stack.status || '') ? 1 : 0), blockers: (c.blocked || 0) + (c.needs_human || 0), board: D.tasks.length, git: G && G.available && !G.empty ? (G.commits || []).length : 0, architecture: D.architecture.components.length, prototype: (D.prototype && D.prototype.screens.length) || 0, team: (D.team && D.team.members.filter((m) => m.status === 'ACTIVE').length) || 0 };
   let s = '<div class="brand"><div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><rect x="9" y="38" width="14" height="14" rx="4" fill="#fff" fill-opacity=".55"/><rect x="25" y="25" width="14" height="14" rx="4" fill="#fff" fill-opacity=".85"/><rect x="41" y="10" width="15" height="15" rx="4.5" fill="#22c55e"/><path d="M44.9 17.6l3 3 5.1-5.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>Inchstone</b><span title="' + h(D.project) + '">' + h(D.prd.exists ? D.prd.title : D.project) + '</span></div></div><nav class="nav">';
   for (const v of VIEWS) {
     if (v[0] === 'sec') { s += '<div class="sec">' + h(v[1]) + '</div>'; continue; }
@@ -317,7 +318,7 @@ function render() {
   $$('[data-f]').forEach((el) => el.onclick = (e) => { e.preventDefault(); filter = filter === el.dataset.f ? null : el.dataset.f; render(); });
   drawView(); detail();
 }
-const DRAW = { app: appView, team: teamView, overview: overview, prd: prdView, architecture: archPage, stack: stackPage, graph: graph, blockers: blockers, board: board, modules: modules, git: gitView, activity: activity };
+const DRAW = { app: appView, team: teamView, overview: overview, prd: prdView, prototype: protoView, architecture: archPage, stack: stackPage, graph: graph, blockers: blockers, board: board, modules: modules, git: gitView, activity: activity };
 function drawView() {
   const v = $('#view');
   const needPlan = ['graph', 'blockers', 'board', 'modules'].indexOf(view) >= 0 && !D.hasPlan;
@@ -333,8 +334,9 @@ function bindCommon(v) {
   bindActs(v);
 }
 function emptyCard(title, text, act) {
-  const lbl = { newprd: 'Add a PRD', plan: 'Plan it', architect: 'Draft the architecture' }[act];
-  return '<div class="card empty"><h1>' + h(title) + '</h1><p>' + h(text) + '</p>' + (LIVE && act ? '<button class="btn primary" data-act="' + act + '">' + icon(act === 'newprd' ? 'upload' : act === 'architect' ? 'spark' : 'play') + lbl + '</button>' : (act ? '<p class="small">Run <code>' + (act === 'architect' ? '/inchstone:architect' : '/inchstone:start &lt;PRD&gt;') + '</code>, or open the live board with <code>/inchstone:board</code>.</p>' : '')) + '</div>';
+  const lbl = { newprd: 'Add a PRD', plan: 'Plan it', architect: 'Draft the architecture', prototype: 'Build the prototype' }[act];
+  const cmd = { architect: '/inchstone:architect', prototype: '/inchstone:prototype' }[act] || '/inchstone:start &lt;PRD&gt;';
+  return '<div class="card empty"><h1>' + h(title) + '</h1><p>' + h(text) + '</p>' + (LIVE && act ? '<button class="btn primary" data-act="' + act + '">' + icon(act === 'newprd' ? 'upload' : act === 'architect' ? 'spark' : act === 'prototype' ? 'proto' : 'play') + lbl + '</button>' : (act ? '<p class="small">Run <code>' + cmd + '</code>, or open the live board with <code>/inchstone:board</code>.</p>' : '')) + '</div>';
 }
 
 // ---------- overview ----------
@@ -410,11 +412,63 @@ function prdView(v) {
   if (!p.exists) { v.innerHTML = welcome(); mountDrop(v); return; }
   const heads = []; (p.text || '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach((l) => { const m = l.match(/^(#{2,3})\s+(.*)$/); if (m) heads.push([m[1].length, m[2]]); });
   let s = '<div class="card"><div class="toolbar between"><div><div class="small muted">Product requirements</div><h2 style="margin:2px 0 6px;font-size:18px">' + h(p.title) + '</h2><span class="badge">' + h(p.words) + ' words</span>' + (p.source ? '<span class="badge">source ' + h(p.source) + '</span>' : '') + '<span class="badge">' + heads.length + ' sections</span>' + (p.features && p.features.length ? '<span class="badge">' + p.features.length + ' features</span>' : '') + '</div>'
-    + '<div class="toolbar">' + (LIVE ? '<button class="btn" data-act="newprd">' + icon('upload') + 'Add / replace</button><button class="btn" data-act="architect">' + icon('spark') + (D.architecture.exists ? 'Re-draft architecture' : 'Draft architecture') + '</button>' + (!D.hasPlan ? '<button class="btn primary" data-act="plan">' + icon('play') + 'Plan it</button>' : '') : '') + '</div></div>'
+    + '<div class="toolbar">' + (LIVE ? '<button class="btn" data-act="newprd">' + icon('upload') + 'Add / replace</button><button class="btn" data-act="architect">' + icon('spark') + (D.architecture.exists ? 'Re-draft architecture' : 'Draft architecture') + '</button><button class="btn" data-act="prototype">' + icon('proto') + (D.prototype && D.prototype.hasHtml ? 'Rebuild prototype' : 'Build prototype') + '</button>' + (!D.hasPlan ? '<button class="btn primary" data-act="plan">' + icon('play') + 'Plan it</button>' : '') : '') + '</div></div>'
     + (p.features && p.features.length ? '<div style="margin-top:10px"><span class="small muted" style="margin-right:6px">Features</span>' + p.features.map((f) => '<span class="badge">' + h(cut(f, 60)) + '</span>').join('') + '</div>' : '') + '</div>';
   s += '<div class="prd"><nav class="card toc"><div class="small muted" style="padding:0 10px 6px">Contents</div>' + (heads.length ? heads.map((x) => '<a href="#" class="h' + x[0] + '" data-toc="' + slugify(h(x[1])) + '">' + h(x[1]) + '</a>').join('') : '<span class="small muted">No sections</span>') + '</nav><article class="card doc">' + md(p.text) + '</article></div>';
   v.innerHTML = s;
   $$('[data-toc]', v).forEach((a) => a.onclick = (e) => { e.preventDefault(); const t = document.getElementById(a.dataset.toc); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); });
+}
+
+// ---------- prototype ----------
+let protoDevice = 'desktop';
+const protoSig = (d) => { const p = (d && d.prototype) || {}; return [p.updated, p.size, p.status, p.review, (p.feedback || []).length].join('|'); };
+const protoUrl = (route, download) => '/prototype?p=' + encodeURIComponent(LIVE.proto) + (download ? '&download=1' : '') + (route ? (route.charAt(0) === '#' ? route : '#' + route) : '');
+function protoView(v) {
+  const p = D.prototype || { exists: false };
+  if (!p.hasHtml) {
+    v.innerHTML = emptyCard('No prototype yet', D.prd.exists ? 'Build a clickable demo from the PRD to show your client what they will get, before anything is planned or built. It has every main screen, sample data and working navigation, and no backend.' : 'Add a PRD first; Inchstone turns it into a clickable prototype you can demo to your client.', D.prd.exists ? 'prototype' : 'newprd');
+    return;
+  }
+  const approved = p.status === 'APPROVED';
+  const rv = p.review || 'PENDING';
+  let s = '<div class="card"><div class="toolbar between"><div><div class="small muted">Clickable prototype · demo for your client</div><h2 style="margin:2px 0 6px;font-size:18px">' + h(D.prd.exists ? D.prd.title : D.project) + '</h2>'
+    + '<span class="badge ' + (approved ? 'ok' : 'warn') + '">' + (approved ? '✓ Client approved' : 'Draft · waiting for the client') + '</span>'
+    + '<span class="badge ' + (/^APPROVED/.test(rv) ? 'ok' : /NEEDS_HUMAN/.test(rv) ? 'bad' : '') + '" title="' + h(rv) + '">Review: ' + h(cut(rv, 40)) + '</span>'
+    + '<span class="badge">' + p.screens.length + ' screens</span>' + (p.updated ? '<span class="badge">updated ' + h(rel(p.updated)) + '</span>' : '') + '</div><div class="toolbar">';
+  if (LIVE) {
+    s += '<button class="btn" data-act="prototype">' + icon('proto') + 'Rebuild</button><button class="btn" data-act="protofeedback">Client feedback</button>'
+      + (approved ? '' : '<button class="btn primary" data-act="protoapprove">✓ Mark client-approved</button>')
+      + '<a class="btn" href="' + h(protoUrl('', true)) + '" title="One self-contained HTML file you can email to the client">Download</a><a class="btn" target="_blank" rel="noopener" href="' + h(protoUrl('')) + '">Open full screen</a>';
+  } else s += '<a class="btn primary" target="_blank" href="prototype/index.html">Open the prototype</a>';
+  s += '</div></div>' + (p.overview ? '<p class="small" style="margin:10px 0 0">' + h(p.overview) + '</p>' : '')
+    + (approved ? '<p class="small muted" style="margin:8px 0 0">The planner and proposer use this prototype as the agreed UI.</p>' : '') + '</div>';
+  if (LIVE) {
+    s += '<div class="card"><div class="toolbar between" style="margin-bottom:10px"><span class="seg" id="protoDev"><button data-dev="desktop" class="' + (protoDevice === 'desktop' ? 'on' : '') + '">Desktop</button><button data-dev="phone" class="' + (protoDevice === 'phone' ? 'on' : '') + '">Phone</button></span>'
+      + (p.screens.length ? '<select id="protoJump"><option value="">Jump to a screen…</option>' + p.screens.map((x) => '<option value="' + h(x.route) + '">' + h(x.id + ' · ' + x.name) + '</option>').join('') + '</select>' : '') + '</div>'
+      + '<div style="display:flex;justify-content:center"><iframe class="preview" id="protoFrame" title="Prototype" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer" style="' + (protoDevice === 'phone' ? 'width:390px;height:780px' : '') + '" src="' + h(protoUrl('')) + '"></iframe></div></div>';
+  } else s += '<div class="card small muted">The live board (<code>/inchstone:board</code>) shows the prototype here. In this snapshot, use <b>Open the prototype</b>.</div>';
+  const flowName = (ids) => ids.map((id) => { const x = p.screens.find((y) => y.id === id); return x ? x.name : id; }).join(' → ');
+  s += '<div class="grid2"><div class="card"><h2>Screens</h2>' + (p.screens.length ? '<table><tr><th>ID</th><th>Screen</th><th>PRD features</th><th>What to click</th></tr>' + p.screens.map((x) => '<tr><td>' + (LIVE ? '<a href="#" data-proto-go="' + h(x.route) + '">' + h(x.id) + '</a>' : h(x.id)) + '</td><td><b>' + h(x.name) + '</b><div class="small muted">' + h(x.route) + '</div></td><td class="small">' + h(x.features) + '</td><td class="small">' + h(x.notes) + '</td></tr>').join('') + '</table>' : '<div class="small muted">prototype.md lists no screens.</div>') + '</div>'
+    + '<div class="card"><h2>Demo flows</h2>' + (p.flows.length ? p.flows.map((f) => '<div style="margin-bottom:10px"><b>' + h(f.name) + '</b><div class="small muted">' + h(flowName(f.steps)) + '</div></div>').join('') : '<div class="small muted">None listed.</div>')
+    + (p.assumptions.length ? '<h3>Assumptions</h3><ul class="small">' + p.assumptions.map((x) => '<li>' + h(x) + '</li>').join('') + '</ul>' : '')
+    + (p.notShown.length ? '<h3>Not shown in the demo</h3><ul class="small">' + p.notShown.map((x) => '<li>' + h(x) + '</li>').join('') + '</ul>' : '') + '</div></div>';
+  if (p.feedback.length) s += '<div class="card"><h2>Client feedback</h2><table><tr><th>Date</th><th>From</th><th>Feedback</th><th>Status</th></tr>' + p.feedback.map((f) => '<tr><td class="small">' + h(f.date) + '</td><td class="small">' + h(f.from) + '</td><td>' + h(f.text) + '</td><td><span class="badge ' + (/APPLIED|APPROVED/.test(f.status) ? 'ok' : 'warn') + '">' + h(f.status || 'OPEN') + '</span></td></tr>').join('') + '</table></div>';
+  s += '<div class="toolbar"><button class="btn sm" data-file="prototype/prototype.md" data-title="prototype.md">View prototype.md</button></div>';
+  v.innerHTML = s;
+  const frame = $('#protoFrame', v);
+  const jump = (route) => { if (frame && route) frame.src = protoUrl(route); };
+  $$('[data-dev]', v).forEach((b) => b.onclick = () => { protoDevice = b.dataset.dev; $$('[data-dev]', v).forEach((x) => x.classList.toggle('on', x === b)); if (frame) frame.style.cssText = protoDevice === 'phone' ? 'width:390px;height:780px' : ''; });
+  const sel = $('#protoJump', v); if (sel) sel.onchange = () => { jump(sel.value); sel.value = ''; };
+  $$('[data-proto-go]', v).forEach((a) => a.onclick = (e) => { e.preventDefault(); jump(a.dataset.protoGo); if (frame) frame.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+}
+function protoApprove() {
+  openModal('Mark the prototype client-approved', '<p class="small">Records that your client approved this prototype. From now on the planner and proposer treat its screens and flows as the agreed UI. It does not start planning; use <b>Plan it</b> or <b>Prepare next proposal</b> when you are ready.</p><label class="small">Note (optional), e.g. who approved and when</label><input type="text" id="note" style="width:100%"><div class="actions"><button class="btn primary" id="go">✓ Mark approved</button><button class="btn" id="cancel">Cancel</button></div>', (m) => {
+    $('#cancel', m).onclick = closeModal;
+    $('#go', m).onclick = async () => {
+      try { await api('/api/prototype', { op: 'approve', note: $('#note', m).value }); closeModal(); toast('Prototype marked client-approved'); refresh(); }
+      catch (e) { $('#modalBody').insertAdjacentHTML('beforeend', '<div class="blk">' + h(e.message) + '</div>'); }
+    };
+  });
 }
 
 // ---------- architecture ----------
@@ -940,6 +994,9 @@ function act(a, ds) {
   if (a === 'newprd') return prdModal();
   if (a === 'plan') return confirmRun({ action: 'next' }, 'Plan the PRD', 'Runs <code>/inchstone:start</code> on the saved PRD: settles the stack (you choose it here if the project is new), drafts and reviews the architecture, plans modules and tasks, and prepares the first proposal for your review. Nothing is built.');
   if (a === 'architect') return confirmRun({ action: 'architect' }, 'Draft the architecture', 'Runs <code>/inchstone:architect</code>: the architect reads the PRD (and your code, if any) and writes the components, data, integrations and key flows; the architecture reviewer checks it. Nothing is planned or built.');
+  if (a === 'prototype') return confirmRun({ action: 'prototype' }, D.prototype && D.prototype.hasHtml ? 'Rebuild the prototype' : 'Build the prototype', 'Runs <code>/inchstone:prototype</code>: the prototyper turns the PRD into a clickable HTML demo (every main screen, sample data, working navigation, no backend) and the prototype reviewer checks it. Show it to your client before anything is planned or built. Nothing in your code changes.');
+  if (a === 'protofeedback') return askText({ action: 'prototype' }, 'Client feedback on the prototype', 'What did the client ask to change?', true, 'The prototyper applies every point, the reviewer checks it again, and the feedback is recorded in <code>prototype/prototype.md</code>. The prototype goes back to draft until the client approves it.');
+  if (a === 'protoapprove') return protoApprove();
   if (a === 'next') return confirmRun({ action: 'next' }, 'Prepare the next proposal', 'Runs <code>/inchstone:start</code>: picks the next ready task, pre-checks it, writes the proposal and has it reviewed. Nothing is built.');
   if (a === 'run') return confirmRun({ action: 'run', id: ds.id }, 'Approve and build ' + ds.id, 'This is your <b>approval</b> of the proposal. Inchstone builds this one task on its feature branch, then runs the requirement check, the code review and the tests; a fixer agent fixes each review comment and only the fixed code is re-checked (max 3 rounds per stage). Then it commits and pushes <b>only the feature branch</b>. It never pushes to main and never merges.');
   if (a === 'urgent') return askText({ action: 'urgent', id: ds.id }, 'Make ' + ds.id + ' urgent', 'Reason (optional)', false, 'Fast-tracks this task: checks dependencies and conflicts, claims it, and prepares its proposal for your review.');
@@ -967,6 +1024,7 @@ function prdModal(preFile) {
     + '<div id="tab-write" class="hidden"><input type="text" id="prdName" placeholder="Name, e.g. booking-app" style="width:100%;margin-bottom:8px"><textarea id="prdText" style="min-height:340px"></textarea></div>'
     + '<div class="card flat" style="margin-top:12px;padding:12px 14px"><div class="small" style="margin-bottom:6px"><b>After saving</b></div>'
     + '<label class="small" style="display:block;margin:3px 0"><input type="radio" name="after" value="plan" checked> Plan it: stack, architecture, plan and the first proposal (<code>/inchstone:start</code>)</label>'
+    + '<label class="small" style="display:block;margin:3px 0"><input type="radio" name="after" value="prototype"> Build a clickable prototype to demo to the client first (<code>/inchstone:prototype</code>)</label>'
     + '<label class="small" style="display:block;margin:3px 0"><input type="radio" name="after" value="architect"> Draft the architecture only (<code>/inchstone:architect</code>)</label>'
     + '<label class="small" style="display:block;margin:3px 0"><input type="radio" name="after" value="none"> Just save it</label><div style="margin-top:8px">' + modeSel + '</div></div>'
     + '<div class="actions"><button class="btn primary" id="save">' + icon('upload') + 'Save PRD</button><button class="btn" id="cancel">Cancel</button><span id="msg" class="small"></span></div>', (m) => {
@@ -1120,9 +1178,11 @@ async function refresh() {
   try {
     const j = await api('/api/state'); SYNC = j.sync || null; const s = JSON.stringify([j.state, j.sync]);
     if (j.job && j.job.action !== 'chat' && (!current || current.id !== j.job.id) && !$('#jout')) showJob(j.job);
-    if (s === lastJson) return; lastJson = s; D = Object.assign(j.state, { live: LIVE });
+    if (s === lastJson) return; lastJson = s; const before = protoSig(D); D = Object.assign(j.state, { live: LIVE });
     const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if (!typing && $('#modal').classList.contains('hidden')) { if (view === 'app' && $('#appState')) { sidebar(); topbar(); } else render(); }
+    // keep the running app and the prototype demo where they are unless they changed
+    const keep = (view === 'app' && $('#appState')) || (view === 'prototype' && $('#protoFrame') && protoSig(D) === before);
+    if (!typing && $('#modal').classList.contains('hidden')) { if (keep) { sidebar(); topbar(); } else render(); }
   } catch (e) {}
 }
 

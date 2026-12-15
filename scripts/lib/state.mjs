@@ -108,6 +108,24 @@ function parseArchitecture(md) {
   return a;
 }
 
+// .inchstone/prototype/prototype.md (+ index.html) — written by /inchstone:prototype
+function parsePrototype(dir) {
+  const md = read(path.join(dir, 'prototype.md'));
+  let html = null; try { html = fs.statSync(path.join(dir, 'index.html')); } catch {}
+  const p = { exists: !!(md || html), hasHtml: !!html, size: html ? html.size : 0, status: '', review: '', updated: '', overview: '', screens: [], flows: [], assumptions: [], notShown: [], feedback: [] };
+  if (!md) return p;
+  const g = (re) => (md.match(re) || [])[1]?.trim() || '';
+  const bullets = (s) => s.split(/\r?\n/).filter((l) => /^\s*[-*]\s+/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, ''));
+  p.status = g(/^-\s*Status:\s*(.+)$/m).toUpperCase(); p.review = g(/^-\s*Prototype review:\s*(.+)$/m); p.updated = g(/^-\s*Updated:\s*(.+)$/m);
+  p.overview = section(md, 'Overview');
+  p.screens = parseTable(section(md, 'Screens')).map((r) => ({ id: r.id || '', name: r.screen || '', route: r.route || '', features: r['prd features'] || '', notes: r.notes || '' })).filter((s) => s.id);
+  p.flows = parseTable(section(md, 'Demo flows')).map((r) => ({ name: r.flow || '', steps: (r.steps || '').match(/\bS\d+\b/g) || [] })).filter((f) => f.name);
+  p.assumptions = bullets(section(md, 'Assumptions'));
+  p.notShown = bullets(section(md, 'Not shown'));
+  p.feedback = parseTable(section(md, 'Feedback')).map((r) => ({ date: r.date || '', from: r.from || '', text: r.feedback || '', status: (r.status || '').toUpperCase() })).filter((f) => f.text);
+  return p;
+}
+
 function parsePrd(md) {
   if (!md) return { exists: false };
   const source = (md.match(/<!--\s*source:\s*([^,>]+)/) || [])[1]?.trim() || '';
@@ -325,6 +343,7 @@ export function buildState(stateDir, { dev: devOverride } = {}) {
     prd: parsePrd(read(path.join(STATE, 'prd.md'))),
     stack,
     architecture: parseArchitecture(read(path.join(STATE, 'architecture.md'))),
+    prototype: parsePrototype(path.join(STATE, 'prototype')),
     modules: plan.modules,
     tasks: plan.tasks.map(({ fields, ...t }) => t),
     nextId: next?.id || null,

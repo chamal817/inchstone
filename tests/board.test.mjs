@@ -49,4 +49,13 @@ assert.equal(data.team.members.find((m) => m.id === 'ab').me, true);
 assert.equal(T['M2-T01'].assignee, 'ab'); assert.ok(!data.team.unassigned.includes('M2-T01'));
 assert.equal(T['M0-T04'].size, 'S', 'task size'); assert.equal(T['M0-T01'].size, '', 'size is optional');
 assert.equal(data.pipeline.codeReview, 1); assert.equal(data.pipeline.openComments, 1);
+// prototype (.inchstone/prototype/)
+const pt = data.prototype;
+assert.equal(pt.exists, true); assert.equal(pt.hasHtml, true); assert.equal(pt.status, 'DRAFT');
+assert.equal(pt.review, 'APPROVED (2/3)'); assert.equal(pt.screens.length, 4);
+assert.deepEqual(pt.screens[2], { id: 'S3', name: 'Cart', route: '#/cart', features: 'Cart', notes: 'Change quantities, remove items' });
+assert.deepEqual(pt.flows.map((f) => f.steps.length), [4, 3]);
+assert.deepEqual(pt.notShown, ['Real card payments and order emails.']);
+assert.equal(pt.feedback[0].status, 'APPLIED');
+assert.ok(!html.includes('Corner Shop prototype'), 'the prototype HTML is not embedded in the board');
 console.log('board test passed:', out);

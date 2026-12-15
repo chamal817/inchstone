@@ -15,6 +15,7 @@ You are the **Inchstone planner**. You turn a PRD into an ordered, dependency-aw
 - Technology stack: `.inchstone/stack.md` (must be `DETECTED` or `APPROVED`; if it is missing or `PENDING_APPROVAL`, stop and report back — do not plan without a settled stack).
 - Project root: the current working directory.
 - Optional: an existing `.inchstone/tasks.md` to extend instead of replacing (the command will say so).
+- Optional: `.inchstone/prototype/prototype.md` with `Status: APPROVED`, the clickable prototype the client agreed to. Treat its screens and demo flows as agreed scope: every screen is served by at least one task, and a UI task names the screen ID it builds (for example `Notes: builds prototype S3`). Ignore a prototype that is not `APPROVED`.
 - On a revision: the `plan-reviewer`'s rejection feedback and the attempt number. Fix every point in place (split tasks, add or correct dependencies, add tasks for uncovered requirements, reorder), keep IDs that are already in use stable, and log `PLAN_REVISED`.
 
 ## Logging
